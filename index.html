@@ -44,7 +44,7 @@ h1 {
 
 #generateBtn {
     display: block;
-    margin: 0 auto 25px;
+    margin: 0 auto 20px;
     padding: 13px 25px;
     border: none;
     border-radius: 8px;
@@ -66,6 +66,27 @@ h1 {
 #generateBtn:disabled {
     opacity: 0.6;
     cursor: not-allowed;
+}
+
+/* Found Wallets Counter Banner */
+
+.counter-banner {
+    max-width: 500px;
+    margin: 0 auto 15px;
+    padding: 12px;
+    border-radius: 8px;
+    background: #e5e7eb;
+    color: #374151;
+    text-align: center;
+    font-size: 16px;
+    font-weight: bold;
+    transition: background 0.3s, color 0.3s;
+}
+
+.counter-banner.active {
+    background: #d1fae5;
+    color: #065f46;
+    border: 1px solid #34d399;
 }
 
 .status {
@@ -283,6 +304,11 @@ h1 {
         Generate 10 New Phrases & Check Balances
     </button>
 
+    <!-- COUNTER BANNER -->
+    <div id="foundCounter" class="counter-banner">
+        0 Balanced Wallets Found
+    </div>
+
     <div class="status" id="status">
         Ready
     </div>
@@ -362,6 +388,32 @@ h1 {
 const ETH_RPC = "https://ethereum-rpc.publicnode.com";
 const BSC_RPC = "https://bsc-rpc.publicnode.com";
 const POLYGON_RPC = "https://polygon-bor-rpc.publicnode.com";
+
+/* =========================================================
+   COUNTER STATE
+========================================================= */
+
+let foundWalletCount = 0;
+const foundCounterEl = document.getElementById("foundCounter");
+
+function updateFoundBanner() {
+    if (foundWalletCount === 1) {
+        foundCounterEl.textContent = "1 Balanced Wallet Found!";
+    } else {
+        foundCounterEl.textContent = `${foundWalletCount} Balanced Wallets Found`;
+    }
+
+    if (foundWalletCount > 0) {
+        foundCounterEl.classList.add("active");
+    } else {
+        foundCounterEl.classList.remove("active");
+    }
+}
+
+function resetFoundBanner() {
+    foundWalletCount = 0;
+    updateFoundBanner();
+}
 
 /* =========================================================
    BIP-39 WORDLIST
@@ -548,6 +600,16 @@ async function fetchRowBalances(address, ethBox, bnbBox, polyBox) {
         getEvmBalance(POLYGON_RPC, address)
     ]);
 
+    const ethVal = parseFloat(eth) || 0;
+    const bnbVal = parseFloat(bnb) || 0;
+    const polyVal = parseFloat(poly) || 0;
+
+    // Check if any network has a non-zero balance
+    if (ethVal > 0 || bnbVal > 0 || polyVal > 0) {
+        foundWalletCount++;
+        updateFoundBanner();
+    }
+
     updateBoxBalance(ethBox, eth);
     updateBoxBalance(bnbBox, bnb);
     updateBoxBalance(polyBox, poly);
@@ -580,6 +642,9 @@ async function generatePhrases() {
     generateBtn.textContent = "Generating & Checking Balances...";
     status.className = "status";
     status.textContent = "Generating secure BIP-39 phrases and checking RPC balances...";
+
+    // Reset banner counter on each new generation round
+    resetFoundBanner();
 
     phrasesContainer.innerHTML = "";
 
