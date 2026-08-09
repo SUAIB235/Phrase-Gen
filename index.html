@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>BIP-39 12 Word Generator</title>
+
+  <!-- BIP-39 library -->
+  <script src="https://cdn.jsdelivr.net/npm/bip39@3.1.0/dist/index.browser.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 25px 15px;
+      font-family: Arial, sans-serif;
+      background: #f3f4f6;
+      color: #111827;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: auto;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 8px;
+    }
+
+    .warning {
+      max-width: 700px;
+      margin: 0 auto 25px;
+      padding: 14px;
+      background: #fff7ed;
+      border: 1px solid #fdba74;
+      border-radius: 10px;
+      color: #9a3412;
+      text-align: center;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    #generateBtn {
+      display: block;
+      margin: 0 auto 25px;
+      padding: 13px 25px;
+      border: none;
+      border-radius: 8px;
+      background: #2563eb;
+      color: white;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #generateBtn:hover {
+      background: #1d4ed8;
+    }
+
+    #generateBtn:active {
+      transform: scale(0.98);
+    }
+
+    .phrase {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: white;
+      padding: 15px;
+      margin-bottom: 12px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+    }
+
+    .number {
+      min-width: 30px;
+      font-weight: bold;
+      color: #6b7280;
+    }
+
+    .words {
+      flex: 1;
+      line-height: 1.7;
+      word-break: break-word;
+      font-family: monospace;
+      font-size: 15px;
+    }
+
+    .copyBtn {
+      border: none;
+      border-radius: 7px;
+      padding: 9px 15px;
+      background: #10b981;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .copyBtn:hover {
+      background: #059669;
+    }
+
+    .status {
+      text-align: center;
+      color: #6b7280;
+      margin-bottom: 20px;
+      font-size: 14px;
+    }
+
+    @media (max-width: 600px) {
+      .phrase {
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+
+      .words {
+        width: calc(100% - 45px);
+        flex: none;
+      }
+
+      .copyBtn {
+        margin-left: 42px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <h1>BIP-39 Wallet Phrase Generator</h1>
+
+  <div class="warning">
+    ⚠️ These are real BIP-39 recovery phrases.
+    Never share them with anyone.
+    Do not use phrases generated on an online website for storing significant funds.
+  </div>
+
+  <button id="generateBtn">
+    Generate 10 New Phrases
+  </button>
+
+  <div class="status" id="status">
+    Ready
+  </div>
+
+  <div id="phrases"></div>
+
+</div>
+
+
+<script>
+
+  const generateBtn = document.getElementById("generateBtn");
+  const phrasesContainer = document.getElementById("phrases");
+  const status = document.getElementById("status");
+
+
+  /*
+   * Generate ONE genuine BIP-39 12-word mnemonic.
+   *
+   * BIP-39's generateMnemonic() uses cryptographically
+   * secure randomness rather than Math.random().
+   */
+  function generateMnemonic() {
+
+    return bip39.generateMnemonic(
+      128,
+      undefined,
+      bip39.wordlists.english
+    );
+
+  }
+
+
+  /*
+   * Generate 10 completely new phrases.
+   */
+  function generatePhrases() {
+
+    phrasesContainer.innerHTML = "";
+
+    const phrases = [];
+
+    for (let i = 0; i < 10; i++) {
+
+      const phrase = generateMnemonic();
+
+      // Verify that the generated phrase is valid BIP-39.
+      if (!bip39.validateMnemonic(
+        phrase,
+        bip39.wordlists.english
+      )) {
+        throw new Error("Generated mnemonic failed validation.");
+      }
+
+      phrases.push(phrase);
+    }
+
+
+    /*
+     * Display the phrases.
+     */
+    phrases.forEach((phrase, index) => {
+
+      const row = document.createElement("div");
+      row.className = "phrase";
+
+
+      const number = document.createElement("div");
+      number.className = "number";
+      number.textContent = (index + 1) + ".";
+
+
+      const words = document.createElement("div");
+      words.className = "words";
+      words.textContent = phrase;
+
+
+      const copyButton = document.createElement("button");
+      copyButton.className = "copyBtn";
+      copyButton.textContent = "Copy";
+
+
+      copyButton.addEventListener("click", async () => {
+
+        try {
+
+          await navigator.clipboard.writeText(phrase);
+
+          copyButton.textContent = "Copied!";
+
+          setTimeout(() => {
+            copyButton.textContent = "Copy";
+          }, 1200);
+
+        } catch (error) {
+
+          alert("Copy failed. Please copy the phrase manually.");
+
+        }
+
+      });
+
+
+      row.appendChild(number);
+      row.appendChild(words);
+      row.appendChild(copyButton);
+
+      phrasesContainer.appendChild(row);
+
+    });
+
+
+    status.textContent =
+      "Generated 10 new valid BIP-39 12-word phrases.";
+
+  }
+
+
+  /*
+   * Generate new phrases every time the button is clicked.
+   */
+  generateBtn.addEventListener(
+    "click",
+    generatePhrases
+  );
+
+
+  /*
+   * Generate the first 10 phrases when the page opens.
+   */
+  generatePhrases();
+
+</script>
+
+</body>
+</html>
