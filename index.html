@@ -301,7 +301,7 @@ h1 {
     </div>
 
     <button id="generateBtn">
-        Generate 10 New Phrases & Check Balances
+        Generate 500 New Phrases & Check Balances
     </button>
 
     <!-- COUNTER BANNER -->
@@ -649,7 +649,7 @@ async function generatePhrases() {
     phrasesContainer.innerHTML = "";
 
     try {
-        for (let i = 0; i < 10; i++) {
+        for (let i = 0; i < 500; i++) {
             const phrase = await generateMnemonic();
             const row = createPhraseRow(phrase, i);
             phrasesContainer.appendChild(row);
