@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -5,9 +6,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <title>BIP-39 12 Word Generator</title>
-
-  <!-- BIP-39 library -->
-  <script src="https://cdn.jsdelivr.net/npm/bip39@3.1.0/dist/index.browser.js"></script>
 
   <style>
     * {
@@ -74,7 +72,7 @@
       padding: 15px;
       margin-bottom: 12px;
       border-radius: 10px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.07);
     }
 
     .number {
@@ -113,6 +111,11 @@
       font-size: 14px;
     }
 
+    .error {
+      color: #dc2626;
+      font-weight: bold;
+    }
+
     @media (max-width: 600px) {
       .phrase {
         align-items: flex-start;
@@ -140,7 +143,8 @@
   <div class="warning">
     ⚠️ These are real BIP-39 recovery phrases.
     Never share them with anyone.
-    Do not use phrases generated on an online website for storing significant funds.
+    Do not use phrases generated on an online website
+    for storing significant funds.
   </div>
 
   <button id="generateBtn">
@@ -157,48 +161,294 @@
 
 
 <script>
+/*
+ * BIP-39 English word list
+ *
+ * This is loaded from the official bitcoinjs/bip39 repository
+ * through jsDelivr.
+ */
+const WORDLIST_URL =
+  "https://cdn.jsdelivr.net/npm/bip39@3.1.0/src/wordlists/english.json";
 
-  const generateBtn = document.getElementById("generateBtn");
-  const phrasesContainer = document.getElementById("phrases");
-  const status = document.getElementById("status");
+let WORDLIST = null;
+
+
+/*
+ * Load the 2048 BIP-39 English words.
+ */
+async function loadWordlist() {
+
+  if (WORDLIST) {
+    return WORDLIST;
+  }
+
+  const response = await fetch(WORDLIST_URL);
+
+  if (!response.ok) {
+    throw new Error(
+      "Could not load BIP-39 English word list."
+    );
+  }
+
+  WORDLIST = await response.json();
+
+  if (
+    !Array.isArray(WORDLIST) ||
+    WORDLIST.length !== 2048
+  ) {
+    throw new Error(
+      "Invalid BIP-39 English word list."
+    );
+  }
+
+  return WORDLIST;
+}
+
+
+/*
+ * Convert bytes to binary string.
+ */
+function bytesToBinary(bytes) {
+
+  return Array.from(bytes)
+    .map(byte =>
+      byte.toString(2).padStart(8, "0")
+    )
+    .join("");
+
+}
+
+
+/*
+ * Convert a binary string into an array of words.
+ *
+ * BIP-39 12 words:
+ *
+ * 128 bits entropy
+ * +
+ * 4 bits checksum
+ * =
+ * 132 bits
+ *
+ * 132 / 11 = 12 words
+ */
+async function generateMnemonic() {
+
+  const wordlist = await loadWordlist();
+
+  /*
+   * Generate 128 bits = 16 cryptographically
+   * secure random bytes.
+   */
+  const entropy = new Uint8Array(16);
+
+  crypto.getRandomValues(entropy);
 
 
   /*
-   * Generate ONE genuine BIP-39 12-word mnemonic.
-   *
-   * BIP-39's generateMnemonic() uses cryptographically
-   * secure randomness rather than Math.random().
+   * SHA-256 entropy.
    */
-  function generateMnemonic() {
-
-    return bip39.generateMnemonic(
-      128,
-      undefined,
-      bip39.wordlists.english
+  const hashBuffer =
+    await crypto.subtle.digest(
+      "SHA-256",
+      entropy
     );
 
+  const hashBytes =
+    new Uint8Array(hashBuffer);
+
+
+  /*
+   * Convert entropy to binary.
+   */
+  const entropyBits =
+    bytesToBinary(entropy);
+
+
+  /*
+   * For 128-bit entropy, checksum length = 4 bits.
+   */
+  const checksumBits =
+    bytesToBinary(hashBytes)
+      .slice(0, 4);
+
+
+  /*
+   * Entropy + checksum.
+   */
+  const combinedBits =
+    entropyBits + checksumBits;
+
+
+  /*
+   * Split into 12 groups of 11 bits.
+   */
+  const words = [];
+
+  for (let i = 0; i < combinedBits.length; i += 11) {
+
+    const index =
+      parseInt(
+        combinedBits.slice(i, i + 11),
+        2
+      );
+
+    words.push(wordlist[index]);
+  }
+
+
+  return words.join(" ");
+}
+
+
+/*
+ * Verify a BIP-39 mnemonic.
+ */
+async function validateMnemonic(mnemonic) {
+
+  const wordlist = await loadWordlist();
+
+  const words =
+    mnemonic.trim().split(/\s+/);
+
+  /*
+   * A 12-word BIP-39 mnemonic has
+   * exactly 12 words.
+   */
+  if (words.length !== 12) {
+    return false;
   }
 
 
   /*
-   * Generate 10 completely new phrases.
+   * Convert words to 11-bit indexes.
    */
-  function generatePhrases() {
+  let bits = "";
 
-    phrasesContainer.innerHTML = "";
+  for (const word of words) {
+
+    const index =
+      wordlist.indexOf(word);
+
+    if (index === -1) {
+      return false;
+    }
+
+    bits +=
+      index.toString(2).padStart(11, "0");
+  }
+
+
+  /*
+   * First 128 bits = entropy.
+   * Last 4 bits = checksum.
+   */
+  const entropyBits =
+    bits.slice(0, 128);
+
+  const checksumBits =
+    bits.slice(128);
+
+
+  /*
+   * Convert entropy binary to bytes.
+   */
+  const entropyBytes =
+    new Uint8Array(16);
+
+  for (let i = 0; i < 16; i++) {
+
+    entropyBytes[i] =
+      parseInt(
+        entropyBits.slice(
+          i * 8,
+          i * 8 + 8
+        ),
+        2
+      );
+  }
+
+
+  /*
+   * Calculate SHA-256.
+   */
+  const hashBuffer =
+    await crypto.subtle.digest(
+      "SHA-256",
+      entropyBytes
+    );
+
+  const hashBytes =
+    new Uint8Array(hashBuffer);
+
+
+  /*
+   * Calculate correct 4-bit checksum.
+   */
+  const calculatedChecksum =
+    bytesToBinary(hashBytes)
+      .slice(0, 4);
+
+
+  return calculatedChecksum === checksumBits;
+}
+
+
+/*
+ * DOM elements.
+ */
+const generateBtn =
+  document.getElementById("generateBtn");
+
+const phrasesContainer =
+  document.getElementById("phrases");
+
+const status =
+  document.getElementById("status");
+
+
+/*
+ * Generate 10 completely new phrases.
+ */
+async function generatePhrases() {
+
+  generateBtn.disabled = true;
+
+  generateBtn.textContent =
+    "Generating...";
+
+  status.classList.remove("error");
+
+  status.textContent =
+    "Generating secure BIP-39 phrases...";
+
+  phrasesContainer.innerHTML = "";
+
+
+  try {
 
     const phrases = [];
 
+
+    /*
+     * Generate 10 phrases.
+     */
     for (let i = 0; i < 10; i++) {
 
-      const phrase = generateMnemonic();
+      const phrase =
+        await generateMnemonic();
 
-      // Verify that the generated phrase is valid BIP-39.
-      if (!bip39.validateMnemonic(
-        phrase,
-        bip39.wordlists.english
-      )) {
-        throw new Error("Generated mnemonic failed validation.");
+
+      /*
+       * Verify each generated phrase.
+       */
+      const valid =
+        await validateMnemonic(phrase);
+
+      if (!valid) {
+        throw new Error(
+          "Generated mnemonic failed BIP-39 validation."
+        );
       }
 
       phrases.push(phrase);
@@ -206,48 +456,74 @@
 
 
     /*
-     * Display the phrases.
+     * Display phrases.
      */
     phrases.forEach((phrase, index) => {
 
-      const row = document.createElement("div");
+      const row =
+        document.createElement("div");
+
       row.className = "phrase";
 
 
-      const number = document.createElement("div");
+      const number =
+        document.createElement("div");
+
       number.className = "number";
-      number.textContent = (index + 1) + ".";
+
+      number.textContent =
+        (index + 1) + ".";
 
 
-      const words = document.createElement("div");
+      const words =
+        document.createElement("div");
+
       words.className = "words";
-      words.textContent = phrase;
+
+      words.textContent =
+        phrase;
 
 
-      const copyButton = document.createElement("button");
-      copyButton.className = "copyBtn";
-      copyButton.textContent = "Copy";
+      const copyButton =
+        document.createElement("button");
+
+      copyButton.className =
+        "copyBtn";
+
+      copyButton.textContent =
+        "Copy";
 
 
-      copyButton.addEventListener("click", async () => {
+      copyButton.addEventListener(
+        "click",
+        async () => {
 
-        try {
+          try {
 
-          await navigator.clipboard.writeText(phrase);
+            await navigator.clipboard.writeText(
+              phrase
+            );
 
-          copyButton.textContent = "Copied!";
+            copyButton.textContent =
+              "Copied!";
 
-          setTimeout(() => {
-            copyButton.textContent = "Copy";
-          }, 1200);
+            setTimeout(() => {
 
-        } catch (error) {
+              copyButton.textContent =
+                "Copy";
 
-          alert("Copy failed. Please copy the phrase manually.");
+            }, 1200);
+
+          } catch (error) {
+
+            alert(
+              "Copy failed. Please copy the phrase manually."
+            );
+
+          }
 
         }
-
-      });
+      );
 
 
       row.appendChild(number);
@@ -262,22 +538,39 @@
     status.textContent =
       "Generated 10 new valid BIP-39 12-word phrases.";
 
+  } catch (error) {
+
+    console.error(error);
+
+    status.classList.add("error");
+
+    status.textContent =
+      "Error: " + error.message;
+
+  } finally {
+
+    generateBtn.disabled = false;
+
+    generateBtn.textContent =
+      "Generate 10 New Phrases";
+
   }
+}
 
 
-  /*
-   * Generate new phrases every time the button is clicked.
-   */
-  generateBtn.addEventListener(
-    "click",
-    generatePhrases
-  );
+/*
+ * Generate phrases when the page opens.
+ */
+generatePhrases();
 
 
-  /*
-   * Generate the first 10 phrases when the page opens.
-   */
-  generatePhrases();
+/*
+ * Generate new phrases when button is clicked.
+ */
+generateBtn.addEventListener(
+  "click",
+  generatePhrases
+);
 
 </script>
 
